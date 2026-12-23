@@ -27,6 +27,20 @@ versionné selon [SemVer](https://semver.org/lang/fr/).
 
 ---
 
+## [0.17.0] — 2026-12-24
+
+### Corrections
+
+- **Le tableau de bord n'est plus à l'heure du serveur, mais à la tienne.** Toutes les dates se calculaient en temps universel. Entre minuit et une heure du matin à Paris, le serveur est encore la veille : le calendrier entourait donc la mauvaise case, « aujourd'hui » désignait hier, et les mots écrits dans ce créneau étaient rangés au jour précédent. Vérifié : à 23 h 30 en temps universel, la date du serveur est le 23 décembre quand celle de Paris est déjà le 24.
+
+  Le mois affiché, le nombre de jours, la case du jour, le premier lundi, les fenêtres glissantes et les bornes des jalons suivent désormais le fuseau de l'autrice. Côté base, les cinq déclencheurs d'activité rangent eux aussi à l'heure de Paris. Ce fuseau tient en une constante, à faire évoluer le jour où il devra suivre chaque compte.
+
+### Ajouts
+
+- **Un rattrapage pour les mots écrits ailleurs avant la correction.** Ils n'étaient enregistrés nulle part, mais l'éditeur garde des instantanés de chaque chapitre, horodatés et comptés. En parcourant ces versions, la différence entre deux instantanés successifs redonne les mots écrits entre eux. Le script `supabase/backfill-mots-ecrits-ailleurs.sql` reconstruit ainsi les journées passées — uniquement pour les romans non actifs, pour ne rien compter deux fois, et sans danger à relancer. Il ne peut retrouver que ce dont un instantané existe.
+
+---
+
 ## [0.16.1] — 2026-12-24
 
 ### Changements
