@@ -27,6 +27,18 @@ versionné selon [SemVer](https://semver.org/lang/fr/).
 
 ---
 
+## [0.16.0] — 2026-12-24
+
+### Corrections
+
+- **Le calendrier d'activité ne comptera plus que le roman actif.** Cinq déclencheurs le nourrissent ; un seul vérifiait que le travail portait bien sur le roman actif, celui des mots écrits. Les quatre autres — fiches d'univers, post-its, jalons, chapitrage et scènes — comptaient le travail de **tous** les projets. Écrire des bonus sur un projet secondaire n'ajoutait donc aucun mot, c'est voulu, mais allumait quand même chaque journée en pastille de planification et faisait grimper le compte des jours actifs : douze jours d'activité pour cinq jours d'écriture, dans une carte censée parler d'un seul roman. Deux portées différentes au même endroit.
+
+  Cette correction vit dans la base de données : **il faut exécuter `supabase/migration-activite-roman-actif.sql`** pour qu'elle prenne effet. Elle ne touche pas à l'historique — les journées déjà enregistrées gardent leurs chiffres, seules les suivantes suivent la nouvelle règle.
+
+- **La carte du roman actif ne se vide plus après une pause.** Le rythme se mesurait sur sept jours glissants : passé une semaine sans écrire, la fenêtre était vide et tout s'effaçait — rythme, fin estimée et statut affichaient « — » à quelqu'un qui a pourtant vingt-cinq mille mots derrière elle. Le silence d'une semaine devenait une absence de données. La fenêtre s'élargit maintenant à trente jours quand sept ne disent rien, et la carte annonce laquelle elle a retenue : « Rythme (7 j) » ou « Rythme (30 j) ».
+
+---
+
 ## [0.15.1] — 2026-10-21
 
 ### Changements
