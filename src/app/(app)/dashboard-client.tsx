@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { GENRES } from "@/lib/constants";
@@ -33,6 +33,22 @@ export function DashboardClient({
   projects: ProjectWithNovels[];
   lastProjectTitle?: string | null;
 }) {
+
+  /* Le projet où l'on écrit en ce moment passe en tête.
+
+     La liste suivait l'ordre de la base — la dernière modification, tous
+     projets confondus. Le projet qui porte le roman actif pouvait donc se
+     retrouver en quatrième position, sous trois autres auxquels on ne
+     touche pas, alors que c'est le seul dont le tableau de bord parle
+     juste au-dessus. Les autres gardent leur ordre entre eux. */
+  const projetsOrdonnes = useMemo(() => {
+    const porteLActif = (p: ProjectWithNovels) =>
+      p.novels.some((n) => n.is_active);
+    return [...projects].sort(
+      (a, b) => Number(porteLActif(b)) - Number(porteLActif(a)),
+    );
+  }, [projects]);
+
   // Prefix unused var with _ to silence lint while keeping the API stable
   void _lastProjectTitle;
 
@@ -223,7 +239,7 @@ export function DashboardClient({
 
       {projects.length > 0 ? (
         <div className="rd-board-stack">
-          {projects.map((project) => {
+          {projetsOrdonnes.map((project) => {
             const genreInfo = GENRES.find((g) => g.value === project.genre);
             const totalWords = project.novels.reduce((s, n) => s + n.current_words, 0);
             // Roman ACTIF de ce projet (flag is_active global).
