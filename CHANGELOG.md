@@ -27,6 +27,14 @@ versionné selon [SemVer](https://semver.org/lang/fr/).
 
 ---
 
+## [0.16.1] — 2026-12-24
+
+### Changements
+
+- **Le projet où l'on écrit passe en tête de « Vos univers ».** La liste suivait l'ordre de la base, c'est-à-dire la dernière modification tous projets confondus : le projet qui porte le roman actif pouvait se retrouver en quatrième position, sous trois autres auxquels on ne touche pas, alors que c'est le seul dont parle toute la colonne de gauche. Les autres gardent leur ordre entre eux.
+
+---
+
 ## [0.16.0] — 2026-12-24
 
 ### Ajouts
