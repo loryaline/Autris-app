@@ -29,11 +29,15 @@ versionné selon [SemVer](https://semver.org/lang/fr/).
 
 ## [0.16.0] — 2026-12-24
 
+### Ajouts
+
+- **Le calendrier montre les mots écrits ailleurs, en grisé.** Une journée peut désormais porter deux chiffres : ce qui a été écrit sur le roman actif, en pleine encre, et ce qui l'a été sur un autre roman, juste en dessous et en retrait. Quand il n'y a que du « ailleurs », ce chiffre prend la place centrale plutôt que de laisser la case vide comme si la journée n'avait rien vu passer. Le résumé du mois ajoute de même un total « … ailleurs » à côté du total principal.
+
 ### Corrections
 
-- **Le calendrier d'activité compte tous les projets, y compris les mots.** Cinq déclencheurs le nourrissent. Quatre comptaient le travail où qu'il soit fait — fiches d'univers, post-its, jalons, chapitrage et scènes. Le cinquième, celui des **mots écrits**, était le seul à exiger que le roman soit actif. Écrire plusieurs jours de suite sur un projet secondaire n'ajoutait donc aucun mot au calendrier, alors que la moindre retouche de planification sur ce même projet s'y inscrivait : les journées s'allumaient sans jamais compter comme des jours d'écriture, et le total du mois ignorait une partie du travail réellement fait.
+- **Le compte des jours d'écriture était faux.** Cinq déclencheurs nourrissent le calendrier. Quatre comptaient le travail où qu'il soit fait — fiches d'univers, post-its, jalons, chapitrage et scènes. Le cinquième, celui des **mots**, était le seul à exiger que le roman soit actif, et il ne se contentait pas d'ignorer les autres : il les effaçait. Écrire plusieurs jours de suite sur un projet secondaire n'ajoutait donc aucun mot, alors que la moindre retouche de planification sur ce même projet s'inscrivait au calendrier. Les journées s'allumaient en pastille sans jamais compter comme des jours d'écriture.
 
-  Le compteur de mots adopte la règle des quatre autres. Cette correction vit dans la base : **il faut exécuter `supabase/migration-activite-tous-projets.sql`** pour qu'elle prenne effet. Elle ne recalcule pas l'historique — les mots écrits hors du roman actif avant aujourd'hui restent perdus, faute de trace.
+  Tout est compté maintenant, mais rangé séparément, et « jours d'écriture » retient toute journée où l'on a écrit, ici ou ailleurs. Cette correction vit dans la base : **il faut exécuter `supabase/migration-activite-tous-projets.sql`**. Elle ne retrouve pas le passé — les mots écrits ailleurs avant aujourd'hui n'ont jamais été enregistrés, il n'existe aucune trace d'où les reprendre.
 
 - **La carte du roman actif ne se vide plus après une pause.** Le rythme se mesurait sur sept jours glissants : passé une semaine sans écrire, la fenêtre était vide et tout s'effaçait — rythme, fin estimée et statut affichaient « — » à quelqu'un qui a pourtant vingt-cinq mille mots derrière elle. Le silence d'une semaine devenait une absence de données. La fenêtre s'élargit à trente jours quand sept ne disent rien, et la carte annonce laquelle elle a retenue : « Rythme (7 j) » ou « Rythme (30 j) ».
 

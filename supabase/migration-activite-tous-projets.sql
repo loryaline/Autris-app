@@ -1,35 +1,45 @@
--- Migration : le calendrier d'activité compte TOUS les projets.
+-- Migration : le calendrier distingue les mots du roman actif des autres.
 --
 -- LE DÉFAUT
 --
 -- Cinq déclencheurs nourrissent le calendrier d'activité. Quatre comptent
--- le travail quel que soit le projet — fiches d'univers, post-its, jalons,
+-- le travail où qu'il soit fait — fiches d'univers, post-its, jalons,
 -- chapitrage et scènes. Le cinquième, celui des mots écrits, était le seul
--- à exiger que le roman soit actif.
+-- à exiger que le roman soit actif, et il ne se contentait pas d'ignorer
+-- les autres : il les effaçait du tableau de bord.
 --
--- Conséquence, vue sur un vrai tableau de bord : écrire plusieurs jours de
--- suite sur un projet secondaire n'ajoutait aucun mot au calendrier, alors
--- que la moindre retouche de planification sur ce même projet s'y
--- inscrivait. Les journées s'allumaient donc en pastille de planification
--- sans jamais compter comme des jours d'écriture, et le total de mots du
--- mois ignorait une partie du travail réellement fait.
---
--- Deux portées différentes dans la même carte, et la plus restrictive
--- appliquée précisément à ce qui compte le plus : les mots.
+-- Écrire plusieurs jours de suite sur un projet secondaire n'ajoutait donc
+-- aucun mot au calendrier, alors que la moindre retouche de planification
+-- sur ce même projet s'y inscrivait. Les journées s'allumaient en pastille
+-- sans jamais compter comme des jours d'écriture, et le total du mois
+-- ignorait une partie du travail réellement fait.
 --
 -- LA CORRECTION
 --
--- Le compteur de mots adopte la règle des quatre autres : il compte ce qui
--- est écrit, où que ce soit. Le calendrier redevient ce qu'il annonce —
--- l'activité de l'autrice, pas celle d'un seul roman.
+-- Tout est compté, mais pas confondu. Une seconde colonne reçoit les mots
+-- écrits hors du roman actif. Le calendrier peut alors les montrer — en
+-- grisé, à côté des autres — et le compte des jours d'écriture retrouve
+-- sa justesse, tandis que la projection du roman actif continue de ne
+-- s'appuyer que sur ce qui le concerne.
 --
--- Ce que cette migration NE fait pas : effacer ou recalculer l'historique.
--- Les journées déjà enregistrées gardent leurs chiffres ; les mots écrits
--- hors du roman actif avant aujourd'hui restent perdus, faute de trace.
--- Seules les journées à venir suivent la nouvelle règle.
+-- Ce que cette migration NE fait pas : retrouver le passé. Les mots écrits
+-- ailleurs avant aujourd'hui n'ont jamais été enregistrés ; il n'existe
+-- aucune trace d'où les reprendre. Seules les journées à venir sont
+-- complètes.
 
 -- ---------------------------------------------------------------------------
--- Les mots : tous les romans, actif ou non.
+-- La colonne des mots écrits ailleurs.
+-- ---------------------------------------------------------------------------
+ALTER TABLE public.daily_activity
+  ADD COLUMN IF NOT EXISTS words_other int4 NOT NULL DEFAULT 0;
+
+COMMENT ON COLUMN public.daily_activity.words_other IS
+  'Mots écrits ce jour-là sur un roman AUTRE que le roman actif. '
+  'Séparés de words_written pour que le calendrier puisse les montrer '
+  'sans fausser la projection du roman actif.';
+
+-- ---------------------------------------------------------------------------
+-- Le compteur de mots : il range, il n'écarte plus.
 -- ---------------------------------------------------------------------------
 CREATE OR REPLACE FUNCTION public.fn_daily_writing_chapter()
 RETURNS trigger
@@ -39,24 +49,34 @@ SET search_path = public
 AS $$
 DECLARE
   delta int4;
+  v_actif bool;
 BEGIN
   IF NEW.word_count IS NULL THEN RETURN NEW; END IF;
-
-  -- Plus de filtre sur le roman actif : on écrit aussi ailleurs, et ce
-  -- travail-là compte autant. C'est d'ailleurs déjà la règle des quatre
-  -- autres déclencheurs du calendrier.
 
   -- Delta NET : on autorise les valeurs négatives (suppressions) pour que la
   -- somme mensuelle corresponde à la croissance nette. L'affichage clampe à
   -- 0 côté interface pour ne pas montrer de jour « négatif ».
   delta := NEW.word_count - COALESCE(OLD.word_count, 0);
-  IF delta <> 0 THEN
+  IF delta = 0 THEN RETURN NEW; END IF;
+
+  SELECT COALESCE(n.is_active, false) INTO v_actif
+  FROM public.novels n WHERE n.id = NEW.novel_id;
+
+  IF COALESCE(v_actif, false) THEN
     INSERT INTO public.daily_activity (user_id, date, words_written)
     VALUES (NEW.user_id, now()::date, delta)
     ON CONFLICT (user_id, date) DO UPDATE
       SET words_written = public.daily_activity.words_written + EXCLUDED.words_written,
           updated_at = now();
+  ELSE
+    -- Écrit ailleurs : compté, mais dans sa propre colonne.
+    INSERT INTO public.daily_activity (user_id, date, words_other)
+    VALUES (NEW.user_id, now()::date, delta)
+    ON CONFLICT (user_id, date) DO UPDATE
+      SET words_other = public.daily_activity.words_other + EXCLUDED.words_other,
+          updated_at = now();
   END IF;
+
   RETURN NEW;
 END;
 $$;

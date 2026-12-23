@@ -2002,3 +2002,32 @@ button:active:not(:disabled),
   color: #f0c89f;
   text-shadow: 0 1px 2px rgba(0, 0, 0, 0.5);
 }
+
+
+/* Le second chiffre d'une journée : les mots écrits sur un autre roman.
+
+   Il se place sous celui du roman actif, plus petit et en retrait, pour
+   qu'on voie d'un coup d'œil que la journée n'a pas été vide sans que ce
+   chiffre entre en concurrence avec celui qui porte l'objectif. */
+.rd-cal-words-autre {
+  position: absolute;
+  top: 31px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  line-height: 1;
+  color: var(--text-3);
+  letter-spacing: -0.02em;
+  pointer-events: none;
+  white-space: nowrap;
+}
+/* Quand la journée porte DEUX chiffres, le premier remonte pour laisser
+   la place au second. Sans ce décalage, le second descendait jusqu'à
+   51 px dans une case qui en fait 54 et passait sous les pastilles
+   d'activité, qui vivent à 5 px du bas. Mesuré, pas supposé. */
+.rd-cal-cell[data-deux="1"] .rd-cal-words {
+  top: 17px;
+  line-height: 1;
+  transform: translate(-50%, 0);
+}

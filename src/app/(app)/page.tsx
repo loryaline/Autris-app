@@ -117,7 +117,7 @@ export default async function DashboardPage() {
       .order("created_at", { referencedTable: "novels", ascending: true }),
     supabase
       .from("daily_activity")
-      .select("date, words_written, wb_activity, wb_count, plan_activity, plan_count")
+      .select("date, words_written, words_other, wb_activity, wb_count, plan_activity, plan_count")
       .eq("user_id", user.id)
       .gte("date", activiteDebutIso)
       .lte("date", activiteFinIso),
@@ -259,6 +259,7 @@ export default async function DashboardPage() {
 
   const activityByDate = new Map<string, {
     words_written: number;
+    words_other: number;
     wb_count: number;
     plan_count: number;
     wb_activity: boolean;
@@ -267,6 +268,7 @@ export default async function DashboardPage() {
   for (const r of activityRows) {
     activityByDate.set(r.date, {
       words_written: r.words_written ?? 0,
+      words_other: r.words_other ?? 0,
       wb_count: r.wb_count ?? 0,
       plan_count: r.plan_count ?? 0,
       wb_activity: !!r.wb_activity,
@@ -310,6 +312,10 @@ export default async function DashboardPage() {
     const iso = isoDate(year, month, dayNum);
     const row = activityByDate.get(iso);
     const words = row?.words_written ?? 0;
+    /* Les mots écrits ailleurs ce jour-là — sur un autre roman que
+       l'actif. Comptés à part pour pouvoir être montrés sans fausser la
+       projection du roman actif. */
+    const wordsOther = Math.max(0, row?.words_other ?? 0);
     // Pour l'affichage (intensité, tooltip, streak) on clampe à 0 :
     // un jour à delta négatif (grosse suppression) ne doit pas s'afficher en « rouge »
     // ni apparaître avec une opacité négative. La somme mensuelle, elle, reste nette.
@@ -323,6 +329,7 @@ export default async function DashboardPage() {
       day: dayNum,
       words,
       wordsDisplay,
+      wordsOther,
       wbCount,
       planCount,
       ratio: redactionIntensity,
@@ -455,7 +462,12 @@ const sommeMots = (lignes: { words_written: number | null }[]) =>
   }).length;
 
   // Jours d'écriture du mois (au moins un mot écrit).
-  const writingDaysCount = monthActivity.filter((d) => d.wordsDisplay > 0).length;
+  /* Un jour d'écriture est un jour où l'on a écrit — peu importe sur quel
+     roman. Ce compte ne retenait que le roman actif : une semaine passée
+     sur un projet secondaire n'y apparaissait pas du tout. */
+  const writingDaysCount = monthActivity.filter(
+    (d) => d.wordsDisplay > 0 || d.wordsOther > 0,
+  ).length;
 
   const fmtDay = (d: Date) =>
     d.toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
