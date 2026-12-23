@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import { useRouter } from "next/navigation";
 import { createClient } from "@/lib/supabase/client";
 import { appConfirm } from "@/lib/app-confirm";
+import { appToast } from "@/lib/app-toast";
 
 // Pas d'onglet Post-its : ils vivent sur le plateau du World Building,
 // sur une surface libre, à côté des fiches et des liens. En rouvrir un
@@ -157,10 +158,38 @@ export function PlanningSubSidebar({
     router.refresh();
   }
 
+  /* Supprimer d'abord, proposer d'annuler ensuite.
+
+     Une confirmation arrête AVANT et fait douter à chaque fois, y compris
+     les quatre-vingt-dix-neuf fois sur cent où l'on savait très bien ce
+     qu'on faisait. Une date butoir n'est qu'une ligne : la remettre, c'est
+     la réinsérer telle quelle. Le geste est donc rendu immédiat, et
+     rattrapable le temps que le message reste affiché. */
   async function deleteMilestone(id: string) {
-    if (!(await appConfirm("Supprimer cette date butoir ?", { confirmLabel: "Supprimer" }))) return;
+    const avant = milestones.find((m) => m.id === id);
     await supabase.from("planning_milestones").delete().eq("id", id);
     router.refresh();
+    appToast(`« ${avant?.title ?? "Date butoir"} » supprimée.`, {
+      action: {
+        label: "Annuler",
+        onClick: async () => {
+          if (!avant) return;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (!user) return;
+          await supabase.from("planning_milestones").insert({
+            id: avant.id,
+            novel_id: novelId,
+            user_id: user.id,
+            title: avant.title,
+            type: avant.type,
+            status: avant.status,
+            color: avant.color,
+            target_date: avant.target_date ?? null,
+          });
+          router.refresh();
+        },
+      },
+    });
   }
 
   function startEdit(m: Milestone) {

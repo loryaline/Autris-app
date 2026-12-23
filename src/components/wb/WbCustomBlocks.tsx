@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { appConfirm } from "@/lib/app-confirm";
+import { appToast } from "@/lib/app-toast";
 
 /**
  * Blocs personnalisés sur une fiche WB.
@@ -94,8 +94,28 @@ export function WbCustomBlocks({
     );
   }
 
+  /* Supprimer d'abord, proposer d'annuler ensuite.
+
+     Ces blocs ne touchent pas la base : ils vivent dans la fiche ouverte
+     et ne partent qu'à l'enregistrement. Les barrer d'une confirmation
+     revenait à faire valider un geste qu'un retour en arrière défait
+     instantanément. On garde le bloc et son rang pour le remettre
+     exactement là où il était. */
   function remove(id: string) {
+    const rang = blocks.findIndex((b) => b.id === id);
+    const retire = blocks[rang];
     onChange(blocks.filter((b) => b.id !== id));
+    if (!retire) return;
+    appToast("Bloc supprimé.", {
+      action: {
+        label: "Annuler",
+        onClick: () => {
+          const remis = blocks.filter((b) => b.id !== id);
+          remis.splice(rang, 0, retire);
+          onChange(remis);
+        },
+      },
+    });
   }
 
   function move(id: string, dir: -1 | 1) {
@@ -279,9 +299,7 @@ function BlockToolbar({
         ↓
       </button>
       <button
-        onClick={async () => {
-          if (await appConfirm("Supprimer ce bloc ?", { confirmLabel: "Supprimer" })) onDelete();
-        }}
+        onClick={onDelete}
         title="Supprimer le bloc" aria-label="Supprimer le bloc"
         className="w-6 h-6 flex items-center justify-center text-text-quaternary hover:text-red rounded hover:bg-red-bg/40 cursor-pointer"
       >

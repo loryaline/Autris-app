@@ -3,6 +3,7 @@
 import { useState, useRef, useEffect } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { appConfirm } from "@/lib/app-confirm";
+import { appToast } from "@/lib/app-toast";
 import {
   getCategoryDef,
   UNIVERS_SUBTYPES,
@@ -426,9 +427,49 @@ export function ContextPanel({
     await supabaseRef.current.from("scenes").update({ status: next }).eq("id", sceneId);
   }
 
+  /* Supprimer d'abord, proposer d'annuler ensuite.
+
+     Une version est un instantané : rien d'autre n'en dépend. La barrer
+     d'une confirmation revenait à faire douter à chaque ménage dans un
+     historique qui en compte des dizaines. On la retire, et on la garde
+     en mémoire le temps du message pour pouvoir la reposer. */
   async function deleteVersion(id: string) {
+    const retiree = versions.find((v) => v.id === id);
     setVersions((prev) => prev.filter((v) => v.id !== id));
     await supabaseRef.current.from("chapter_versions").delete().eq("id", id);
+    if (!retiree) return;
+    appToast(`Version ${retiree.version ?? ""} supprimée.`.replace("  ", " "), {
+      action: {
+        label: "Annuler",
+        onClick: async () => {
+          const supabase = supabaseRef.current;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (!user || !chapterId) return;
+          const { data } = await supabase
+            .from("chapter_versions")
+            .insert({
+              id: retiree.id,
+              chapter_id: chapterId,
+              user_id: user.id,
+              content: retiree.content,
+              word_count: retiree.word_count,
+              label: retiree.label,
+              version: retiree.version,
+              name: retiree.name,
+              created_at: retiree.created_at,
+            })
+            .select("id, content, word_count, label, version, name, created_at")
+            .single();
+          if (data) {
+            setVersions((prev) =>
+              [...prev, data as ChapterVersion].sort((a, b) =>
+                b.created_at.localeCompare(a.created_at),
+              ),
+            );
+          }
+        },
+      },
+    });
   }
 
   async function renameVersion(id: string, name: string) {
@@ -1208,9 +1249,7 @@ export function ContextPanel({
                                         ✎
                                       </button>
                                       <button
-                                        onClick={async () => {
-                                          if (await appConfirm("Supprimer cette version ?", { confirmLabel: "Supprimer" })) deleteVersion(v.id);
-                                        }}
+                                        onClick={() => deleteVersion(v.id)}
                                         className="text-[10px] text-text-tertiary hover:text-red cursor-pointer border border-border rounded px-1.5 py-0.5 bg-transparent transition-colors"
                                         title="Supprimer" aria-label="Supprimer"
                                       >

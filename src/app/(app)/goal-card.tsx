@@ -39,7 +39,9 @@ interface GoalCardProps {
   /** Objectif total du roman, 0 si aucun n'est fixé. */
   goalWordsNovel: number;
   progressPct: number;
-  /** Fin projetée par le rythme réel des sept derniers jours. */
+  /** Largeur de la fenêtre sur laquelle le rythme est calculé, en jours. */
+  fenetreJours: number;
+  /** Fin projetée par le rythme réel des derniers jours. */
   etaLabel: string | null;
   /** Fin promise par le rythme réglé dans les paramètres du roman. */
   plannedEtaLabel: string | null;
@@ -74,7 +76,7 @@ export function GoalCard(props: GoalCardProps) {
     activeNovelTitle, activeNovelExists, activeNovelGoalReached,
     dailyGoal, streak,
     totalWordsNovel, goalWordsNovel, progressPct,
-    etaLabel, plannedEtaLabel, realDailyPace, paceVerdict,
+    etaLabel, plannedEtaLabel, realDailyPace, fenetreJours, paceVerdict,
   } = props;
 
   const [selectedDay, setSelectedDay] = useState(todayNum);
@@ -185,7 +187,9 @@ export function GoalCard(props: GoalCardProps) {
           <div className="rd-metric-value">{etaLabel ?? "—"}</div>
         </div>
         <div>
-          <div className="rd-metric-label">Rythme (7 j)</div>
+          {/* La fenêtre est nommée : sept jours d'ordinaire, trente après
+              une pause, pour que le chiffre ne soit jamais ambigu. */}
+          <div className="rd-metric-label">Rythme ({fenetreJours} j)</div>
           <div className="rd-metric-value">
             {realDailyPace > 0 ? Math.round(realDailyPace).toLocaleString("fr-FR") : "—"}
             <span className="small">

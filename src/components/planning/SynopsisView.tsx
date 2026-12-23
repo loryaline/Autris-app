@@ -8,6 +8,7 @@ import Underline from "@tiptap/extension-underline";
 import Placeholder from "@tiptap/extension-placeholder";
 import { createClient } from "@/lib/supabase/client";
 import { appConfirm } from "@/lib/app-confirm";
+import { appToast } from "@/lib/app-toast";
 import { FloatingToolbar } from "@/components/editor/FloatingToolbar";
 import { htmlToDocxBlob, downloadBlob } from "@/lib/docx-export";
 
@@ -181,17 +182,52 @@ export function SynopsisView({
     setBusy(false);
   }
 
+  /* Supprimer d'abord, proposer d'annuler ensuite.
+
+     Un synopsis est une ligne et son texte ; rien d'autre ne tombe avec.
+     La confirmation barrait donc la route à chaque fois pour un geste
+     qu'une seconde suffit à défaire. Le texte supprimé reste en mémoire
+     le temps du message : on le réinsère tel quel, au même rang. */
   async function deleteActive() {
     if (list.length <= 1 || !active || !editor) return;
-    if (!(await appConfirm(`Supprimer le synopsis « ${active.title} » ?`, { confirmLabel: "Supprimer" }))) return;
-    const removedId = active.id;
-    const remaining = list.filter((s) => s.id !== removedId);
+    const retire = active;
+    const remaining = list.filter((s) => s.id !== retire.id);
     setList(remaining);
     const next = remaining[0];
     activeIdRef.current = next.id;
     setActiveId(next.id);
     editor.commands.setContent(next.content || "<p></p>", { emitUpdate: false });
-    await supabaseRef.current.from("synopses").delete().eq("id", removedId);
+    await supabaseRef.current.from("synopses").delete().eq("id", retire.id);
+
+    appToast(`« ${retire.title || "Synopsis"} » supprimé.`, {
+      action: {
+        label: "Annuler",
+        onClick: async () => {
+          const supabase = supabaseRef.current;
+          const { data: { user } } = await supabase.auth.getUser();
+          if (!user) return;
+          const { data } = await supabase
+            .from("synopses")
+            .insert({
+              id: retire.id,
+              novel_id: novelId,
+              user_id: user.id,
+              title: retire.title,
+              content: retire.content,
+              position: retire.position,
+            })
+            .select("id, title, content, position")
+            .single();
+          if (!data) return;
+          setList((l) =>
+            [...l, data].sort((a, b) => a.position - b.position),
+          );
+          activeIdRef.current = data.id;
+          setActiveId(data.id);
+          editor.commands.setContent(data.content || "<p></p>", { emitUpdate: false });
+        },
+      },
+    });
   }
 
   /** Exporte le synopsis actif en document Word (.docx). */

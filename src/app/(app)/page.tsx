@@ -72,7 +72,18 @@ export default async function DashboardPage() {
      trois fois la même table, pour des plages qui se chevauchent. Une
      requête sur la plage la plus large les couvre toutes ; les trois
      découpages se font ensuite en mémoire, sans réseau. */
-  const activiteDebutIso = [monthStartIso, weekStartIso, rolling7StartIso].sort()[0];
+  /* Une seconde fenêtre, plus large, pour les semaines sans écriture. */
+  const rolling30StartIso = (() => {
+    const d = new Date(nowForQuery);
+    d.setDate(d.getDate() - 29);
+    return d.toISOString().slice(0, 10);
+  })();
+  const activiteDebutIso = [
+    monthStartIso,
+    weekStartIso,
+    rolling7StartIso,
+    rolling30StartIso,
+  ].sort()[0];
   const activiteFinIso = [monthEndIso, todayIso].sort().slice(-1)[0];
 
   const [
@@ -172,6 +183,9 @@ export default async function DashboardPage() {
   );
   const rolling7Rows = activiteToutes.filter((r) =>
     dansPlage(r.date, rolling7StartIso, todayIso),
+  );
+  const rolling30Rows = activiteToutes.filter((r) =>
+    dansPlage(r.date, rolling30StartIso, todayIso),
   );
   const lastWbRow = lastWbRes.data;
   const milestoneRows = milestoneRes.data;
@@ -356,11 +370,26 @@ export default async function DashboardPage() {
      mots écrits sur l'objectif total — et le rythme sur les sept derniers
      jours glissants, une fenêtre qui avance avec le temps et qu'aucune date
      passée ne leste. Arrêter une semaine se voit, et se rattrape. */
-  const rolling7Words = rolling7Rows.reduce(
-    (sum, r) => sum + Math.max(0, r.words_written ?? 0),
-    0,
-  );
-  const realDailyPace = rolling7Words / 7;
+const sommeMots = (lignes: { words_written: number | null }[]) =>
+    lignes.reduce((somme, r) => somme + Math.max(0, r.words_written ?? 0), 0);
+
+  /* Le rythme, sur sept jours — ou sur trente quand sept ne disent rien.
+
+     La fenêtre glissante de sept jours a un défaut qu'on ne voit qu'après
+     une pause : passé une semaine sans écrire, elle ne contient plus rien,
+     et la carte se vide. Rythme, fin estimée et statut affichaient tous
+     « — » à quelqu'un qui a pourtant vingt-cinq mille mots derrière elle.
+     Le silence d'une semaine devenait une absence de données.
+
+     On élargit alors à trente jours plutôt que de ne rien dire. La carte
+     annonce la fenêtre qu'elle a retenue, pour qu'on sache sur quoi le
+     chiffre porte. Si trente jours sont vides eux aussi, c'est qu'il n'y
+     a réellement rien à mesurer. */
+  const rolling7Words = sommeMots(rolling7Rows);
+  const rolling30Words = sommeMots(rolling30Rows);
+  const fenetreJours = rolling7Words > 0 ? 7 : 30;
+  const realDailyPace =
+    (rolling7Words > 0 ? rolling7Words : rolling30Words) / fenetreJours;
   const progressPct = activeGoal > 0
     ? Math.round((activeWords / activeGoal) * 100)
     : 0;
@@ -606,6 +635,7 @@ export default async function DashboardPage() {
           etaLabel={etaLabel}
           plannedEtaLabel={plannedEtaLabel}
           realDailyPace={realDailyPace}
+          fenetreJours={fenetreJours}
           paceVerdict={paceVerdict}
         />
         <div>
