@@ -6,6 +6,7 @@ import { FirstStepsBanner } from "./first-steps-banner";
 import { WBNudge } from "@/components/home/WBNudge";
 import { MilestoneAlerts, type MilestoneAlertItem } from "@/components/home/MilestoneAlerts";
 import { utilisateurConnecte } from "@/lib/supabase/utilisateur";
+import { bornesDuMois, jourDecaleDAujourdhui, jourIso, lundiDeLaSemaine, partiesDuJour } from "@/lib/jour";
 
 // Fenêtre d'alerte « jalon approche » : J-7 par défaut. Au-delà, on considère
 // que le jalon est encore lointain et on n'embête pas l'utilisatrice.
@@ -20,17 +21,14 @@ export default async function DashboardPage() {
 
   if (!user) return null;
 
+  /* Toutes les dates se lisent dans le fuseau de l'autrice, pas dans
+     celui du serveur — cf. src/lib/jour.ts. Avant, entre minuit et une
+     heure du matin à Paris, le tableau de bord affichait encore la
+     veille. */
   const nowForQuery = new Date();
-  const monthStartIso = new Date(nowForQuery.getFullYear(), nowForQuery.getMonth(), 1)
-    .toISOString().slice(0, 10);
-  const monthEndIso = new Date(nowForQuery.getFullYear(), nowForQuery.getMonth() + 1, 0)
-    .toISOString().slice(0, 10);
-  const todayIso = nowForQuery.toISOString().slice(0, 10);
-  const soonIso = (() => {
-    const d = new Date(nowForQuery);
-    d.setDate(d.getDate() + MILESTONE_SOON_DAYS);
-    return d.toISOString().slice(0, 10);
-  })();
+  const { debut: monthStartIso, fin: monthEndIso } = bornesDuMois(nowForQuery);
+  const todayIso = jourIso(nowForQuery);
+  const soonIso = jourDecaleDAujourdhui(MILESTONE_SOON_DAYS, nowForQuery);
   /* Jusqu'où remonter dans les jalons en retard.
 
      La requête n'avait pas de borne basse : elle rapportait TOUS les
@@ -39,25 +37,12 @@ export default async function DashboardPage() {
      ramenait un historique entier à chaque ouverture de l'accueil, pour
      n'en afficher que les premiers. Et un jalon oublié depuis deux ans
      n'est plus une alerte : c'est de l'archéologie. */
-  const retardMaxIso = (() => {
-    const d = new Date(nowForQuery);
-    d.setDate(d.getDate() - 30);
-    return d.toISOString().slice(0, 10);
-  })();
-  const weekStartIso = (() => {
-    const d = new Date(nowForQuery);
-    const offset = (d.getDay() + 6) % 7; // lundi = 0
-    d.setDate(d.getDate() - offset);
-    return d.toISOString().slice(0, 10);
-  })();
+  const retardMaxIso = jourDecaleDAujourdhui(-30, nowForQuery);
+  const weekStartIso = lundiDeLaSemaine(nowForQuery);
   const todayForWeekIso = todayIso;
   /* Sept derniers jours GLISSANTS — pas la semaine civile.
      Le rythme d'écriture ne redémarre pas le lundi matin. */
-  const rolling7StartIso = (() => {
-    const d = new Date(nowForQuery);
-    d.setDate(d.getDate() - 6);
-    return d.toISOString().slice(0, 10);
-  })();
+  const rolling7StartIso = jourDecaleDAujourdhui(-6, nowForQuery);
 
   // === Toutes les requêtes en parallèle ===
   // Avant : 7 awaits séquentiels (somme des latences, ~1-2 s sur Supabase).
@@ -73,11 +58,7 @@ export default async function DashboardPage() {
      requête sur la plage la plus large les couvre toutes ; les trois
      découpages se font ensuite en mémoire, sans réseau. */
   /* Une seconde fenêtre, plus large, pour les semaines sans écriture. */
-  const rolling30StartIso = (() => {
-    const d = new Date(nowForQuery);
-    d.setDate(d.getDate() - 29);
-    return d.toISOString().slice(0, 10);
-  })();
+  const rolling30StartIso = jourDecaleDAujourdhui(-29, nowForQuery);
   const activiteDebutIso = [
     monthStartIso,
     weekStartIso,
@@ -292,13 +273,15 @@ export default async function DashboardPage() {
     return DEFAULT_DAILY_GOAL;
   })();
 
-  // Monthly activity
-  const now = new Date();
-  const year = now.getFullYear();
-  const month = now.getMonth();
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const todayNum = now.getDate();
-  const firstDayOfWeek = new Date(year, month, 1).getDay();
+  /* La grille du mois, elle aussi dans le fuseau de l'autrice.
+
+     Elle se construisait sur l'heure du serveur : le mois, le nombre de
+     jours, la case « aujourd'hui » et le décalage du premier lundi en
+     dépendaient tous. D'où une grille qui pouvait désigner la veille. */
+  const { annee: year, mois: moisHumain, jour: todayNum } = partiesDuJour(nowForQuery);
+  const month = moisHumain - 1; // index JavaScript, 0 = janvier
+  const daysInMonth = new Date(Date.UTC(year, month + 1, 0)).getUTCDate();
+  const firstDayOfWeek = new Date(Date.UTC(year, month, 1)).getUTCDay();
   const startOffset = (firstDayOfWeek + 6) % 7;
 
   function isoDate(y: number, m: number, d: number): string {
@@ -342,7 +325,7 @@ export default async function DashboardPage() {
   });
 
   const lastWbDate = lastWbRow?.date ? new Date(lastWbRow.date).getTime() : 0;
-  const nowMs = now.getTime();
+  const nowMs = nowForQuery.getTime();
   const daysSinceWB =
     lastWbDate > 0 ? Math.floor((nowMs - lastWbDate) / 86_400_000) : Infinity;
   const recentRedaction = monthActivity

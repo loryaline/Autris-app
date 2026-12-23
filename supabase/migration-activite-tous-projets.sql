@@ -22,6 +22,14 @@
 -- sa justesse, tandis que la projection du roman actif continue de ne
 -- s'appuyer que sur ce qui le concerne.
 --
+-- AU PASSAGE : L'HEURE
+--
+-- Ces déclencheurs rangeaient chaque activité à la date UTC. Entre minuit
+-- et une heure du matin à Paris, le serveur est encore la veille : les
+-- mots écrits dans ce créneau se retrouvaient donc au mauvais jour, et le
+-- tableau de bord affichait « aujourd'hui » sur la case précédente. Toutes
+-- les dates sont désormais calculées à l'heure de Paris.
+--
 -- Ce que cette migration NE fait pas : retrouver le passé. Les mots écrits
 -- ailleurs avant aujourd'hui n'ont jamais été enregistrés ; il n'existe
 -- aucune trace d'où les reprendre. Seules les journées à venir sont
@@ -64,14 +72,14 @@ BEGIN
 
   IF COALESCE(v_actif, false) THEN
     INSERT INTO public.daily_activity (user_id, date, words_written)
-    VALUES (NEW.user_id, now()::date, delta)
+    VALUES (NEW.user_id, (now() AT TIME ZONE 'Europe/Paris')::date, delta)
     ON CONFLICT (user_id, date) DO UPDATE
       SET words_written = public.daily_activity.words_written + EXCLUDED.words_written,
           updated_at = now();
   ELSE
     -- Écrit ailleurs : compté, mais dans sa propre colonne.
     INSERT INTO public.daily_activity (user_id, date, words_other)
-    VALUES (NEW.user_id, now()::date, delta)
+    VALUES (NEW.user_id, (now() AT TIME ZONE 'Europe/Paris')::date, delta)
     ON CONFLICT (user_id, date) DO UPDATE
       SET words_other = public.daily_activity.words_other + EXCLUDED.words_other,
           updated_at = now();
@@ -98,7 +106,7 @@ SET search_path = public
 AS $$
 BEGIN
   INSERT INTO public.daily_activity (user_id, date, wb_activity, wb_count)
-  VALUES (NEW.user_id, COALESCE(NEW.updated_at, now())::date, true, 1)
+  VALUES (NEW.user_id, (COALESCE(NEW.updated_at, now()) AT TIME ZONE 'Europe/Paris')::date, true, 1)
   ON CONFLICT (user_id, date) DO UPDATE
     SET wb_activity = true,
         wb_count = public.daily_activity.wb_count + 1,
@@ -115,7 +123,7 @@ SET search_path = public
 AS $$
 BEGIN
   INSERT INTO public.daily_activity (user_id, date, plan_activity, plan_count)
-  VALUES (NEW.user_id, COALESCE(NEW.updated_at, now())::date, true, 1)
+  VALUES (NEW.user_id, (COALESCE(NEW.updated_at, now()) AT TIME ZONE 'Europe/Paris')::date, true, 1)
   ON CONFLICT (user_id, date) DO UPDATE
     SET plan_activity = true,
         plan_count = public.daily_activity.plan_count + 1,
@@ -132,7 +140,7 @@ SET search_path = public
 AS $$
 BEGIN
   INSERT INTO public.daily_activity (user_id, date, plan_activity, plan_count)
-  VALUES (NEW.user_id, COALESCE(NEW.created_at, now())::date, true, 1)
+  VALUES (NEW.user_id, (COALESCE(NEW.created_at, now()) AT TIME ZONE 'Europe/Paris')::date, true, 1)
   ON CONFLICT (user_id, date) DO UPDATE
     SET plan_activity = true,
         plan_count = public.daily_activity.plan_count + 1,
@@ -154,7 +162,7 @@ BEGIN
     RETURN NEW;
   END IF;
   INSERT INTO public.daily_activity (user_id, date, plan_activity, plan_count)
-  VALUES (NEW.user_id, now()::date, true, 1)
+  VALUES (NEW.user_id, (now() AT TIME ZONE 'Europe/Paris')::date, true, 1)
   ON CONFLICT (user_id, date) DO UPDATE
     SET plan_activity = true,
         plan_count = public.daily_activity.plan_count + 1,
@@ -174,7 +182,7 @@ BEGIN
     RETURN NEW;
   END IF;
   INSERT INTO public.daily_activity (user_id, date, plan_activity, plan_count)
-  VALUES (NEW.user_id, now()::date, true, 1)
+  VALUES (NEW.user_id, (now() AT TIME ZONE 'Europe/Paris')::date, true, 1)
   ON CONFLICT (user_id, date) DO UPDATE
     SET plan_activity = true,
         plan_count = public.daily_activity.plan_count + 1,
