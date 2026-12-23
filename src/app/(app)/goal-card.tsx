@@ -14,6 +14,8 @@ export interface DayActivity {
   day: number;
   words: number;
   wordsDisplay: number;
+  /** Mots écrits ce jour-là sur un autre roman que l'actif. */
+  wordsOther: number;
   wbCount: number;
   planCount: number;
   ratio: number;
@@ -85,10 +87,11 @@ export function GoalCard(props: GoalCardProps) {
   /* ===== Agrégats mensuels ===== */
   const past = monthActivity.filter((d) => !d.isFuture);
   const totalWords = past.reduce((s, d) => s + d.wordsDisplay, 0);
+  const totalAutres = past.reduce((s, d) => s + d.wordsOther, 0);
   const totalWb = past.reduce((s, d) => s + d.wbCount, 0);
   const totalPlan = past.reduce((s, d) => s + d.planCount, 0);
   const activeDays = past.filter(
-    (d) => d.wordsDisplay > 0 || d.wbCount > 0 || d.planCount > 0,
+    (d) => d.wordsDisplay > 0 || d.wordsOther > 0 || d.wbCount > 0 || d.planCount > 0,
   ).length;
   const bestDay = past.reduce<DayActivity | null>(
     (b, d) => (!b || d.wordsDisplay > b.wordsDisplay ? d : b),
@@ -221,6 +224,20 @@ export function GoalCard(props: GoalCardProps) {
             <span><strong>{activeDays}</strong> jours actifs</span>
             <span className="dot-sep">·</span>
             <span><strong>{totalWords.toLocaleString("fr-FR")}</strong> mots</span>
+            {totalAutres > 0 && (
+              <>
+                <span className="dot-sep">·</span>
+                <span
+                  style={{ color: "var(--text-3)" }}
+                  title="Mots écrits ce mois-ci sur d'autres romans que l'actif"
+                >
+                  <strong style={{ color: "var(--text-3)" }}>
+                    {totalAutres.toLocaleString("fr-FR")}
+                  </strong>{" "}
+                  ailleurs
+                </span>
+              </>
+            )}
             <span className="dot-sep">·</span>
             <span><strong>{totalWb}</strong> fiches univers</span>
             <span className="dot-sep">·</span>
@@ -259,6 +276,9 @@ export function GoalCard(props: GoalCardProps) {
               type="button"
               disabled={d.isFuture}
               onClick={() => !d.isFuture && setSelectedDay(d.day)}
+              data-deux={
+                !d.isFuture && d.wordsDisplay > 0 && d.wordsOther > 0 ? "1" : undefined
+              }
               className={
                 "rd-cal-cell" +
                 (d.isToday ? " today" : "") +
@@ -275,8 +295,24 @@ export function GoalCard(props: GoalCardProps) {
               }
             >
               <span className="rd-cal-day">{d.day}</span>
+              {/* Deux chiffres possibles par journée : ce qui a été écrit sur
+                  le roman actif, en pleine encre, et ce qui l'a été ailleurs,
+                  en grisé. Quand il n'y a que du « ailleurs », ce chiffre
+                  prend la place centrale plutôt que de laisser la case vide
+                  comme si la journée n'avait rien vu passer. */}
               {!d.isFuture && d.wordsDisplay > 0 && (
                 <span className="rd-cal-words">{d.wordsDisplay}</span>
+              )}
+              {!d.isFuture && d.wordsOther > 0 && (
+                <span
+                  className={
+                    d.wordsDisplay > 0 ? "rd-cal-words-autre" : "rd-cal-words"
+                  }
+                  style={d.wordsDisplay > 0 ? undefined : { color: "var(--text-3)" }}
+                  title={`${d.wordsOther.toLocaleString("fr-FR")} mots écrits sur un autre roman`}
+                >
+                  {d.wordsOther.toLocaleString("fr-FR")}
+                </span>
               )}
               {dots.length > 0 && (
                 <div className="rd-cal-dots">
